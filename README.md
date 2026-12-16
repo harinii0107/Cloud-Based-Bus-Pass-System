@@ -1,6 +1,6 @@
 # Cloud-Based Bus Pass System
 
-Book a digital bus pass and get a QR code. Built for the CodeAlpha internship.
+Book a digital bus pass and get a QR code.
 
 ## Features
 
