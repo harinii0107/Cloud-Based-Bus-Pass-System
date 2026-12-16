@@ -17,7 +17,7 @@ React, Vite, Firebase Firestore
 
 ```bash
 git clone https://github.com/harinii0107/Cloud-Based-Bus-Pass-System.git
-cd CodeAlpha_CloudBasedBusPassSystem
+cd Cloud-Based-Bus-Pass-System
 npm install
 cp .env.example .env   # optional Firebase values
 npm run dev
