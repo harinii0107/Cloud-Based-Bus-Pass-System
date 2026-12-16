@@ -1,4 +1,5 @@
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
+import QRCode from "qrcode";
 import { createRoot } from "react-dom/client";
 import {
   Activity,
@@ -87,6 +88,22 @@ function buildTicketId() {
   return `CBP-${new Date().getFullYear()}-${body}`;
 }
 
+async function sha256Hex(text) {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+  return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+function PassQr({ booking }) {
+  const [src, setSrc] = useState("");
+  useEffect(() => {
+    const { id, routeId, passType, travelDate, fare, checksum } = booking;
+    QRCode.toDataURL(JSON.stringify({ id, routeId, passType, travelDate, fare, checksum }), { margin: 1, width: 120 })
+      .then(setSrc)
+      .catch(() => setSrc(""));
+  }, [booking]);
+  return src ? <img src={src} width={120} height={120} alt={`QR code for pass ${booking.id}`} /> : null;
+}
+
 function App() {
   const [selectedRouteId, setSelectedRouteId] = useState(ROUTES[0].id);
   const [passType, setPassType] = useState("oneWay");
@@ -119,8 +136,8 @@ function App() {
       travelDate,
       fare,
       issuedAt: new Date().toISOString(),
-      checksum: btoa(`${selectedRoute.id}-${passType}-${travelDate}-${fare}`).slice(0, 12)
     };
+    booking.checksum = (await sha256Hex([booking.id, booking.routeId, passType, travelDate, fare].join("|"))).slice(0, 16);
 
     setBookings((current) => [booking, ...current]);
     setCloudStatus("Syncing");
@@ -138,8 +155,8 @@ function App() {
           </div>
           <h1>CodeAlpha Cloud Based Bus Pass System</h1>
           <p>
-            Book verified digital passes, prevent ticket loss with QR records, lock pricing to
-            route rules, and scale capacity automatically during high traffic.
+            Book digital bus passes with route-based fares and a scannable QR code. Includes a
+            simulation of how server capacity could scale with traffic.
           </p>
           <div className="hero-actions">
             <a href="#booking" className="primary-action">
@@ -164,17 +181,17 @@ function App() {
             <QrCode size={56} />
             <div>
               <strong>Digital Pass</strong>
-              <span>Encrypted QR validation</span>
+              <span>QR code with checksum</span>
             </div>
           </div>
         </div>
       </section>
 
       <section className="metrics-strip" aria-label="System benefits">
-        <Metric icon={ShieldCheck} label="Loss prevention" value="Cloud QR pass" />
+        <Metric icon={ShieldCheck} label="Loss prevention" value="QR pass" />
         <Metric icon={LockKeyhole} label="Fare protection" value="Rule checked" />
-        <Metric icon={Zap} label="Provisioning" value={`${requiredServers} live servers`} />
-        <Metric icon={Activity} label="Reliability" value="99.9% target" />
+        <Metric icon={Zap} label="Provisioning" value={`${requiredServers} simulated servers`} />
+        <Metric icon={Activity} label="Scaling" value="Simulation" />
       </section>
 
       <section className="workspace-grid">
@@ -245,12 +262,12 @@ function App() {
               <span>Validated fare</span>
               <strong>₹{fare}</strong>
             </div>
-            <p>{PASS_TYPES[passType].validity}. Pricing is calculated from protected route rules.</p>
+            <p>{PASS_TYPES[passType].validity}. Pricing is calculated from fixed route rules.</p>
           </div>
 
           <button className="submit-button" type="submit">
             <CreditCard size={18} />
-            Generate Secure Pass
+            Generate Pass
           </button>
         </form>
 
@@ -321,7 +338,7 @@ function App() {
         {bookings.length === 0 ? (
           <div className="empty-state">
             <QrCode size={46} />
-            <p>No passes generated yet. Create a booking to issue a secure QR ticket.</p>
+            <p>No passes generated yet. Create a booking to issue a QR ticket.</p>
           </div>
         ) : (
           <div className="ticket-grid">
@@ -332,7 +349,7 @@ function App() {
                     <strong>{booking.id}</strong>
                     <span>{booking.passLabel}</span>
                   </div>
-                  <QrCode size={42} />
+                  <PassQr booking={booking} />
                 </div>
                 <p>{booking.route}</p>
                 <div className="ticket-meta">

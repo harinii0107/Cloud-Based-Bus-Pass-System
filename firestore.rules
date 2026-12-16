@@ -4,6 +4,10 @@ service cloud.firestore {
   match /databases/{database}/documents {
     match /bookings/{bookingId} {
       allow create: if request.resource.data.id is string
+        && request.resource.data.id.size() < 30
+        && request.resource.data.passenger.size() < 100
+        && request.resource.data.email.size() < 120
+        && request.resource.data.fare > 0
         && request.resource.data.passenger is string
         && request.resource.data.email is string
         && request.resource.data.fare is number;
