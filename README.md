@@ -16,7 +16,7 @@ React, Vite, Firebase Firestore
 ## Run locally
 
 ```bash
-git clone https://github.com/harinii0107/CodeAlpha_CloudBasedBusPassSystem.git
+git clone https://github.com/harinii0107/Cloud-Based-Bus-Pass-System.git
 cd CodeAlpha_CloudBasedBusPassSystem
 npm install
 cp .env.example .env   # optional Firebase values
