@@ -522,3 +522,9 @@ a:focus-visible {
   }
 }
 @media print { .hero-band, .workspace-grid, .ticket-card button { display: none !important; } }
+
+.account { display: flex; justify-content: flex-end; align-items: center; gap: 12px; padding: 10px 16px; }
+.account button, .link { background: none; border: 1px solid currentColor; border-radius: 6px; padding: 6px 12px; color: inherit; cursor: pointer; }
+.auth { display: grid; place-content: center; min-height: 100vh; padding: 16px; }
+.auth form { width: min(380px, 90vw); }
+@media print { .account { display: none !important; } }

@@ -5,10 +5,8 @@ import { Bus, CalendarDays, CheckCircle2, CreditCard, Download, MapPin, QrCode, 
 import { ROUTES, PASS_TYPES, fareFor, todayIST } from "../shared/fares.js";
 import "./styles.css";
 
-const KEY = "codealpha_bus_pass_passes";
-const loadPasses = () => {
-  try { return JSON.parse(localStorage.getItem(KEY)) || []; } catch { return []; }
-};
+const post = (url, data) =>
+  api(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data || {}) });
 
 async function api(url, options) {
   const res = await fetch(url, options).catch(() => null);
@@ -43,20 +41,70 @@ function Verify({ token }) {
   );
 }
 
-function App() {
+function Login({ onLogin }) {
+  const [isNew, setIsNew] = useState(false);
+  const [form, setForm] = useState({ name: "", email: "", password: "" });
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const field = (key, label, type, extra) => (
+    <label>{label}
+      <input required type={type} value={form[key]} onChange={(e) => setForm({ ...form, [key]: e.target.value })} {...extra} />
+    </label>
+  );
+  async function submit(event) {
+    event.preventDefault();
+    setBusy(true);
+    setError("");
+    try { onLogin(await post(isNew ? "/api/register" : "/api/login", form)); }
+    catch (e) { setError(e.message); setBusy(false); }
+  }
+  return (
+    <main className="app-shell auth">
+      <form className="booking-panel" onSubmit={submit}>
+        <h1>{isNew ? "Create your account" : "Log in to your bus pass"}</h1>
+        {isNew && field("name", "Name", "text", { maxLength: 80 })}
+        {field("email", "Email", "email", { autoComplete: "email" })}
+        {field("password", "Password", "password", { minLength: 8, maxLength: 100, autoComplete: isNew ? "new-password" : "current-password" })}
+        {error && <p role="alert">{error}</p>}
+        <button className="submit-button" type="submit" disabled={busy}>{busy ? "Please wait..." : isNew ? "Sign up" : "Log in"}</button>
+        <button type="button" className="link" onClick={() => { setIsNew(!isNew); setError(""); }}>
+          {isNew ? "I already have an account" : "New here? Create an account"}
+        </button>
+      </form>
+    </main>
+  );
+}
+
+function Root() {
+  const [user, setUser] = useState(undefined);
+  useEffect(() => { api("/api/me").then(setUser).catch(() => setUser(null)); }, []);
+  if (user === undefined) return <main className="app-shell auth"><p>Loading...</p></main>;
+  if (!user) return <Login onLogin={setUser} />;
+  const logout = () => post("/api/logout").then(() => setUser(null)).catch((e) => alert(e.message));
+  return (
+    <>
+      <header className="account">
+        <span>{user.name}{user.role === "staff" && " (staff)"}</span>
+        <button type="button" onClick={logout}>Log out</button>
+      </header>
+      {token ? <Verify token={token} /> : <App user={user} />}
+    </>
+  );
+}
+
+function App({ user }) {
   const today = todayIST();
   const [selectedRouteId, setSelectedRouteId] = useState(ROUTES[0].id);
   const [passType, setPassType] = useState("oneWay");
   const [travelDate, setTravelDate] = useState(today);
-  const [passenger, setPassenger] = useState("");
-  const [email, setEmail] = useState("");
-  const [bookings, setBookings] = useState(loadPasses);
+  const [passenger, setPassenger] = useState(user.name);
+  const [bookings, setBookings] = useState([]);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
 
   useEffect(() => {
-    try { localStorage.setItem(KEY, JSON.stringify(bookings.slice(0, 10))); } catch {}
-  }, [bookings]);
+    api("/api/bookings").then(setBookings).catch((e) => setMessage(e.message));
+  }, []);
 
   const selectedRoute = ROUTES.find((route) => route.id === selectedRouteId);
   const fare = fareFor(selectedRoute, passType);
@@ -66,11 +114,7 @@ function App() {
     setBusy(true);
     setMessage("");
     try {
-      const pass = await api("/api/bookings", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ passenger, email, routeId: selectedRouteId, passType, travelDate }),
-      });
+      const pass = await post("/api/bookings", { passenger, routeId: selectedRouteId, passType, travelDate });
       setBookings((current) => [pass, ...current]);
       setMessage(`Pass ${pass.id} created. Find it below.`);
     } catch (error) {
@@ -112,17 +156,6 @@ function App() {
               value={passenger}
               onChange={(event) => setPassenger(event.target.value)}
               placeholder="Enter passenger name"
-            />
-          </label>
-
-          <label>
-            Email for Digital Pass
-            <input
-              required
-              type="email"
-              value={email}
-              onChange={(event) => setEmail(event.target.value)}
-              placeholder="passenger@example.com"
             />
           </label>
 
@@ -245,4 +278,4 @@ function App() {
 }
 
 const token = new URLSearchParams(location.search).get("verify");
-createRoot(document.getElementById("root")).render(token ? <Verify token={token} /> : <App />);
+createRoot(document.getElementById("root")).render(<Root />);
