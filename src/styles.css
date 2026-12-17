@@ -521,3 +521,4 @@ a:focus-visible {
     border: 0;
   }
 }
+@media print { .hero-band, .workspace-grid, .ticket-card button { display: none !important; } }
