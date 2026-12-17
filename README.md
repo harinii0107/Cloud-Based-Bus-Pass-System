@@ -5,12 +5,14 @@ Book a digital bus pass and get a signed QR code that can be verified with any p
 **Live site:** https://code-alpha-cloud-based-bus-pass-sys.vercel.app/
 
 ## Features
+- Sign up and log in with JWT sessions in HttpOnly cookies; passwords hashed with scrypt
+- Role-based access: passengers see only their own passes, staff can verify any pass
 - One-way, weekly, monthly and student passes
 - Fare and validity calculated on the server, so the browser cannot change the price
 - HMAC-SHA256 signed QR codes: edited or forged passes are rejected
 - Verification page showing VALID, EXPIRED, NOT YET ACTIVE or FORGED
-- Passes survive a page refresh and can be printed or saved as PDF
-- Passes are still issued if the database is briefly down
+- Passes are saved to your account and can be printed or saved as PDF
+- Login locks for 15 minutes after 5 wrong passwords
 
 ## Tech stack
 React, Vite, Node.js, Express, MongoDB Atlas, Vercel, GitHub Actions
@@ -30,18 +32,23 @@ sequenceDiagram
   participant B as Browser
   participant A as API
   participant D as MongoDB
+  B->>A: POST /api/login
+  A-->>B: JWT in HttpOnly cookie
   B->>A: POST /api/bookings
   A->>A: Validate, price, sign
   A->>D: Save booking
   A-->>B: Pass + signed token (shown as QR)
   B->>A: GET /api/verify?token=...
+  A->>A: Check signature, then owner or staff
   A-->>B: Status + pass details
 ```
 
 ## API
 | Method | Path | Purpose |
 |---|---|---|
-| POST | `/api/bookings` | Create a pass |
+| POST | `/api/register`, `/api/login`, `/api/logout` | Accounts and sessions |
+| GET | `/api/me` | Current user |
+| GET, POST | `/api/bookings` | List or create your passes |
 | GET | `/api/verify?token=` | Check a pass |
 | GET | `/api/health` | Database and signing status |
 
@@ -65,5 +72,6 @@ npm run dev            # terminal 2
 ```
 
 ## Limitations
-- No user accounts or online payment
-- A genuine QR can be shared; the verifier should check the passenger's name against an ID
+- No online payment, email verification or password reset
+- To make someone staff, set `role` to `staff` in the `users` collection
+- Staff should check the passenger's name against an ID
